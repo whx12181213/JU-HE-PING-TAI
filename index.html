@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API 接口聚合平台 | AI绘画 & 自动化测试</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus/dist/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/element-plus/dist/index.full.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            transition: color 0.2s, background-color 0.25s, border-color 0.2s, box-shadow 0.2s;
+        }
+
+        :root {
+            --bg: #f5f7fa;
+            --card: #ffffff;
+            --text: #1d2939;
+            --text-2: #667085;
+            --border: #e4e7ec;
+            --sidebar: #ffffff;
+            --header: #ffffff;
+            --primary: #5b6bf9; /* 参考图主色 */
+            --primary-light: #e8ebff;
+            --selected-bg: var(--primary);
+            --selected-text: #ffffff;
+            --unselected-bg: #f5f7fa;
+            --unselected-text: #1d2939;
+        }
+
+        .dark {
+            --bg: #0f0f12;
+            --card: #1a1c23;
+            --text: #f1f1f1;
+            --text-2: #9ca3af;
+            --border: #2e2e32;
+            --sidebar: #000000;
+            --header: #000000;
+            --unselected-bg: #252730;
+            --unselected-text: #f1f1f1;
+        }
+
+        body {
+            font-family: 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px; height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        /* 登录 */
+        .login-wrapper {
+            width: 100vw; height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, #5b6bf915 0%, #5b6bf925 100%);
+        }
+        .login-box {
+            max-width: 460px; width: 100%;
+            background: var(--card);
+            border-radius: 20px;
+            padding: 40px 36px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+            animation: fade 0.4s ease forwards;
+        }
+        @keyframes fade {
+            from { opacity:0; transform:translateY(20px); }
+            to { opacity:1; transform:translateY(0); }
+        }
+        .login-title { font-size: 26px; font-weight: 700; text-align: center; margin-bottom: 10px; }
+        .login-desc { text-align: center; color: var(--text-2); margin-bottom: 36px; }
+
+        /* 布局 */
+        .layout { display: flex; min-height: 100vh; }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: 240px; background: var(--sidebar);
+            border-right: 1px solid var(--border);
+            position: fixed; left:0; top:0; height: 100vh; z-index:99;
+        }
+        .sidebar-logo {
+            height:70px; display:flex; align-items:center; justify-content:center;
+            font-size:18px; font-weight:700; color:var(--primary);
+            border-bottom:1px solid var(--border);
+        }
+        .sidebar-menu { padding:16px; }
+        .sidebar-menu .el-menu { border:none; }
+
+        /* 主体 */
+        .main {
+            flex:1; margin-left:240px;
+            width: calc(100% - 240px);
+        }
+        .header {
+            height:70px; background:var(--header);
+            border-bottom:1px solid var(--border);
+            display:flex; align-items:center; justify-content:space-between;
+            padding:0 28px; position:sticky; top:0; z-index:10;
+        }
+        .header-right { display:flex; align-items:center; gap:16px; }
+
+        .container { padding:28px; max-width:1400px; margin:0 auto; }
+
+        /* 通用卡片 */
+        .card {
+            background:var(--card); border-radius:16px; padding:28px;
+            border:1px solid var(--border); margin-bottom:24px;
+            transition:all 0.3s ease;
+        }
+        .card:hover {
+            box-shadow:0 8px 30px rgba(0,0,0,0.05);
+            transform:translateY(-2px);
+        }
+        .card-title {
+            font-size:18px; font-weight:600; margin-bottom:20px;
+            display:flex; align-items:center; gap:10px;
+        }
+        .card-title::before {
+            content:''; width:4px; height:20px;
+            background:var(--primary); border-radius:2px;
+        }
+
+        /* 参考图风格样式 */
+        /* 模块标题 */
+        .module-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin: 24px 0 12px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .module-title .info {
+            font-size: 12px;
+            color: var(--text-2);
+            font-weight: 400;
+        }
+
+        /* 按钮组选择器 */
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 16px 0;
+        }
+        .option-btn {
+            padding: 12px 20px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            background: var(--unselected-bg);
+            color: var(--unselected-text);
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+        }
+        .option-btn:hover {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+        .option-btn.active {
+            background: var(--selected-bg);
+            color: var(--selected-text);
+        }
+
+        /* 提示词输入框 */
+        .prompt-input {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--unselected-bg);
+            color: var(--text);
+            font-size: 14px;
+            min-height: 100px;
+            resize: vertical;
+            margin: 16px 0;
+        }
+        .prompt-input:focus {
+            outline: 2px solid var(--primary);
+            border-color: var(--primary);
+        }
+
+        /* 生成按钮 */
+        .generate-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 32px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        .generate-btn:disabled {
+            background: var(--text-2);
+            cursor: not-allowed;
+        }
+
+        /* 结果展示 */
+        .result-img { width:100%; border-radius:12px; margin-top:16px; box-shadow:0 4px 12px rgba(0,0,0,0.1); }
+        .result-video { width:100%; border-radius:12px; margin-top:16px; box-shadow:0 4px 12px rgba(0,0,0,0.1); }
+
+        /* 动画 */
+        .fade-in { animation:fadeIn 0.35s ease forwards; }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);} }
+
+        /* 比例选项参考矩形 */
+        .ratio-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 6px;
+            background: var(--primary-light);
+            border-radius: 4px;
+        }
+        .ratio-icon-16-9 { width: 16px; height: 9px; }
+        .ratio-icon-9-16 { width: 9px; height: 16px; }
+        .ratio-icon-1-1 { width: 12px; height: 12px; }
+        .ratio-icon-3-4 { width: 9px; height: 12px; }
+        .ratio-icon-4-3 { width: 12px; height: 9px; }
+        .ratio-icon-21-9 { width: 21px; height: 9px; }
+        .ratio-icon-9-21 { width: 9px; height: 21px; }
+
+        /* 响应式 */
+        @media (max-width:900px) {
+            .sidebar{display:none;} .main{margin-left:0;width:100%;}
+            .btn-group { justify-content: center; }
+        }
+    </style>
+</head>
+
+<body>
+<div id="app">
+    <!-- 登录 -->
+    <div v-if="!isLogin" class="login-wrapper">
+        <div class="login-box">
+            <div class="login-title">欢迎登录</div>
+            <div class="login-desc">API 接口聚合平台 & AI 绘画管理系统</div>
+            <el-form label-width="80px" @submit.prevent="handleLogin">
+                <el-form-item label="账号" required>
+                    <el-input v-model="loginForm.username" placeholder="请输入账号" clearable></el-input>
+                </el-form-item>
+                <el-form-item label="密码" required>
+                    <el-input v-model="loginForm.password" type="password" placeholder="请输入密码" clearable></el-input>
+                </el-form-item>
+                <el-form-item>
+                    <el-button type="primary" round native-type="submit" style="width:100%;height:44px;--el-button-primary-bg:var(--primary);">登 录</el-button>
+                </el-form-item>
+            </el-form>
+        </div>
+    </div>
+
+    <!-- 主系统 -->
+    <div v-else class="layout">
+        <!-- 侧边栏 -->
+        <div class="sidebar">
+            <div class="sidebar-logo"> 🎨 API 聚合平台</div>
+            <div class="sidebar-menu">
+                <el-menu v-model="activeMenu" mode="vertical" unique-opened>
+                    <el-menu-item index="home" @click="activeTab='home'">
+                        <i class="el-icon-house"></i> 平台首页
+                    </el-menu-item>
+
+                    <el-sub-menu index="ai">
+                        <template #title><i class="el-icon-picture"></i> AI 生成</template>
+                        <el-menu-item index="ai-image" @click="activeTab='ai-image'">🎨 图片生成</el-menu-item>
+                        <el-menu-item index="ai-video" @click="activeTab='ai-video'">🎥 视频生成</el-menu-item>
+                    </el-sub-menu>
+
+                    <el-menu-item index="record" @click="activeTab='record'">
+                        <i class="el-icon-document"></i> 使用记录
+                    </el-menu-item>
+
+                    <el-menu-item index="test" @click="activeTab='test'">
+                        <i class="el-icon-data-analysis"></i> 自动化测试
+                    </el-menu-item>
+                </el-menu>
+            </div>
+        </div>
+
+        <!-- 主体 -->
+        <div class="main">
+            <div class="header">
+                <div style="font-size:16px;font-weight:600">{{ pageTitle }}</div>
+                <div class="header-right">
+                    <el-switch v-model="darkMode" active-text="暗黑模式" inline-prompt></el-switch>
+                    <el-button type="primary" size="small" @click="showChangePasswordDialog=true">生成账号密码</el-button>
+                    <el-button type="danger" size="small" @click="isLogin=false">退出登录</el-button>
+                </div>
+            </div>
+
+            <div class="container fade-in">
+                <!-- 首页 -->
+                <div v-if="activeTab === 'home'" class="card">
+                    <div class="card-title">平台核心能力</div>
+                    <el-descriptions :column="1" border>
+                        <el-descriptions-item label="支持接口类型">AI图片、AI视频、通用HTTP接口</el-descriptions-item>
+                        <el-descriptions-item label="安全机制">appKey + 签名鉴权、限流</el-descriptions-item>
+                        <el-descriptions-item label="AI模型">SDXL / FLUX / 视频生成模型</el-descriptions-item>
+                        <el-descriptions-item label="使用记录">调用历史、预览、统计</el-descriptions-item>
+                        <el-descriptions-item label="测试能力">自动化测试、断言、测试报告</el-descriptions-item>
+                    </el-descriptions>
+                </div>
+
+                <!-- ============================================== -->
+                <!-- 图片生成（修改后：删除尺寸、价格） -->
+                <div v-if="activeTab === 'ai-image'" class="card">
+                    <div class="card-title">AI 图片生成</div>
+                    
+                    <!-- 模型选择 -->
+                    <div class="module-title">
+                        <span>01 模型</span>
+                        <span class="info">{{imgRatio}}·{{imgQuality}}</span>
+                    </div>
+                    <div class="btn-group">
+                        <button class="option-btn" :class="{active: imgModel === 'sdxl'}" @click="imgModel = 'sdxl'">SDXL 1.0</button>
+                        <button class="option-btn" :class="{active: imgModel === 'flux'}" @click="imgModel = 'flux'">FLUX 1.1</button>
+                        <button class="option-btn" :class="{active: imgModel === 'dalle3'}" @click="imgModel = 'dalle3'">DALL·E 3</button>
+                        <button class="option-btn" :class="{active: imgModel === 'image2'}" @click="imgModel = 'image2'">Image 2</button>
+                        <button class="option-btn" :class="{active: imgModel === 'nanoBananaPro'}" @click="imgModel = 'nanoBananaPro'">Nano Banana Pro</button>
+                    </div>
+
+                    <!-- 画布设置 -->
+                    <div class="module-title">
+                        <span>02 画布</span>
+                        <span class="info">{{imgRatio}}·{{imgQuality}}</span>
+                    </div>
+                    
+                    <!-- 比例选择 -->
+                    <div style="margin-bottom: 16px;">
+                        <span style="font-size:14px;margin-bottom:8px;display:block;">朝向</span>
+                        <div class="btn-group">
+                            <button class="option-btn" :class="{active: imgRatio === '16:9'}" @click="imgRatio = '16:9'">
+                                <span class="ratio-icon ratio-icon-16-9"></span>16:9
+                            </button>
+                            <button class="option-btn" :class="{active: imgRatio === '9:16'}" @click="imgRatio = '9:16'">
+                                <span class="ratio-icon ratio-icon-9-16"></span>9:16
+                            </button>
+                            <button class="option-btn" :class="{active: imgRatio === '1:1'}" @click="imgRatio = '1:1'">
+                                <span class="ratio-icon ratio-icon-1-1"></span>1:1
+                            </button>
+                            <button class="option-btn" :class="{active: imgRatio === '3:4'}" @click="imgRatio = '3:4'">
+                                <span class="ratio-icon ratio-icon-3-4"></span>3:4
+                            </button>
+                            <button class="option-btn" :class="{active: imgRatio === '4:3'}" @click="imgRatio = '4:3'">
+                                <span class="ratio-icon ratio-icon-4-3"></span>4:3
+                            </button>
+                            <button class="option-btn" :class="{active: imgRatio === '21:9'}" @click="imgRatio = '21:9'">
+                                <span class="ratio-icon ratio-icon-21-9"></span>21:9
+                            </button>
+                            <button class="option-btn" :class="{active: imgRatio === '9:21'}" @click="imgRatio = '9:21'">
+                                <span class="ratio-icon ratio-icon-9-21"></span>9:21
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 画质（删除价格说明） -->
+                    <div style="margin-bottom: 16px;">
+                        <span style="font-size:14px;margin-bottom:8px;display:block;">画质</span>
+                        <div class="btn-group">
+                            <button class="option-btn" :class="{active: imgQuality === '480P'}" @click="imgQuality = '480P'">480P</button>
+                            <button class="option-btn" :class="{active: imgQuality === '720P'}" @click="imgQuality = '720P'">720P</button>
+                            <button class="option-btn" :class="{active: imgQuality === '1080P'}" @click="imgQuality = '1080P'">1080P</button>
+                            <button class="option-btn" :class="{active: imgQuality === '2K'}" @click="imgQuality = '2K'">2K</button>
+                            <button class="option-btn" :class="{active: imgQuality === '4K'}" @click="imgQuality = '4K'">4K</button>
+                        </div>
+                    </div>
+
+                    <!-- 数量 -->
+                    <div class="module-title">03 数量</div>
+                    <div class="btn-group">
+                        <button class="option-btn" :class="{active: imgCount === 1}" @click="imgCount = 1">1</button>
+                        <button class="option-btn" :class="{active: imgCount === 2}" @click="imgCount = 2">2</button>
+                        <button class="option-btn" :class="{active: imgCount === 3}" @click="imgCount = 3">3</button>
+                        <button class="option-btn" :class="{active: imgCount === 4}" @click="imgCount = 4">4</button>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-2);margin-top:4px;">每次1个</div>
+
+                    <!-- 提示词 -->
+                    <div class="module-title">04 提示词</div>
+                    <textarea class="prompt-input" v-model="imgForm.prompt" placeholder="请输入图片生成提示词..."></textarea>
+
+                    <!-- 配置&生成 -->
+                    <div class="module-title">05 配置</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                        <button class="option-btn">✓ 已保存</button>
+                        <button class="option-btn" @click="resetImageForm">重置</button>
+                    </div>
+
+                    <!-- 生成按钮 -->
+                    <button class="generate-btn" @click="generateImage" :disabled="imgLoading">
+                        <span v-if="!imgLoading">生成图片</span>
+                        <span v-if="imgLoading">生成中...</span>
+                    </button>
+
+                    <!-- 结果展示 -->
+                    <div v-if="imgResult" style="margin-top:24px">
+                        <div class="module-title">生成结果</div>
+                        <img :src="imgResult" class="result-img">
+                    </div>
+                </div>
+
+                <!-- ============================================== -->
+                <!-- 视频生成（修改后：删除时长、价格） -->
+                <div v-if="activeTab === 'ai-video'" class="card">
+                    <div class="card-title">AI 视频生成</div>
+                    
+                    <!-- 模型选择 -->
+                    <div class="module-title">
+                        <span>01 模型</span>
+                        <span class="info">{{vidRatio}}·{{vidQuality}}</span>
+                    </div>
+                    <div class="btn-group">
+                        <button class="option-btn" :class="{active: vidModel === 'grok1.0'}" @click="vidModel = 'grok1.0'">Grok Imagine 1.0</button>
+                        <button class="option-btn" :class="{active: vidModel === 'sora'}" @click="vidModel = 'sora'">Sora</button>
+                        <button class="option-btn" :class="{active: vidModel === 'seedance2.0'}" @click="vidModel = 'seedance2.0'">Seedance 2.0</button>
+                    </div>
+
+                    <!-- 画布设置 -->
+                    <div class="module-title">
+                        <span>02 画布</span>
+                        <span class="info">{{vidRatio}}·{{vidQuality}}</span>
+                    </div>
+                    
+                    <!-- 比例选择 -->
+                    <div style="margin-bottom: 16px;">
+                        <span style="font-size:14px;margin-bottom:8px;display:block;">朝向</span>
+                        <div class="btn-group">
+                            <button class="option-btn" :class="{active: vidRatio === '16:9'}" @click="vidRatio = '16:9'">
+                                <span class="ratio-icon ratio-icon-16-9"></span>16:9
+                            </button>
+                            <button class="option-btn" :class="{active: vidRatio === '9:16'}" @click="vidRatio = '9:16'">
+                                <span class="ratio-icon ratio-icon-9-16"></span>9:16
+                            </button>
+                            <button class="option-btn" :class="{active: vidRatio === '1:1'}" @click="vidRatio = '1:1'">
+                                <span class="ratio-icon ratio-icon-1-1"></span>1:1
+                            </button>
+                            <button class="option-btn" :class="{active: vidRatio === '3:4'}" @click="vidRatio = '3:4'">
+                                <span class="ratio-icon ratio-icon-3-4"></span>3:4
+                            </button>
+                            <button class="option-btn" :class="{active: vidRatio === '4:3'}" @click="vidRatio = '4:3'">
+                                <span class="ratio-icon ratio-icon-4-3"></span>4:3
+                            </button>
+                            <button class="option-btn" :class="{active: vidRatio === '21:9'}" @click="vidRatio = '21:9'">
+                                <span class="ratio-icon ratio-icon-21-9"></span>21:9
+                            </button>
+                            <button class="option-btn" :class="{active: vidRatio === '9:21'}" @click="vidRatio = '9:21'">
+                                <span class="ratio-icon ratio-icon-9-21"></span>9:21
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 画质（删除价格说明） -->
+                    <div style="margin-bottom: 16px;">
+                        <span style="font-size:14px;margin-bottom:8px;display:block;">画质</span>
+                        <div class="btn-group">
+                            <button class="option-btn" :class="{active: vidQuality === '480P'}" @click="vidQuality = '480P'">480P</button>
+                            <button class="option-btn" :class="{active: vidQuality === '720P'}" @click="vidQuality = '720P'">720P</button>
+                            <button class="option-btn" :class="{active: vidQuality === '1080P'}" @click="vidQuality = '1080P'">1080P</button>
+                            <button class="option-btn" :class="{active: vidQuality === '2K'}" @click="vidQuality = '2K'">2K</button>
+                            <button class="option-btn" :class="{active: vidQuality === '4K'}" @click="vidQuality = '4K'">4K</button>
+                        </div>
+                    </div>
+
+                    <!-- 数量 -->
+                    <div class="module-title">03 数量</div>
+                    <div class="btn-group">
+                        <button class="option-btn" :class="{active: vidCount === 1}" @click="vidCount = 1">1</button>
+                        <button class="option-btn" :class="{active: vidCount === 2}" @click="vidCount = 2">2</button>
+                        <button class="option-btn" :class="{active: vidCount === 3}" @click="vidCount = 3">3</button>
+                        <button class="option-btn" :class="{active: vidCount === 4}" @click="vidCount = 4">4</button>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-2);margin-top:4px;">每次1个</div>
+
+                    <!-- 提示词 -->
+                    <div class="module-title">04 提示词</div>
+                    <textarea class="prompt-input" v-model="vidForm.prompt" placeholder="请输入视频生成提示词..."></textarea>
+
+                    <!-- 配置&生成 -->
+                    <div class="module-title">05 配置</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                        <button class="option-btn">✓ 已保存</button>
+                        <button class="option-btn" @click="resetVideoForm">重置</button>
+                    </div>
+
+                    <!-- 生成按钮 -->
+                    <button class="generate-btn" @click="generateVideo" :disabled="vidLoading">
+                        <span v-if="!vidLoading">生成视频</span>
+                        <span v-if="vidLoading">生成中...</span>
+                    </button>
+
+                    <!-- 结果展示 -->
+                    <div v-if="vidResult" style="margin-top:24px">
+                        <div class="module-title">视频结果</div>
+                        <video :src="vidResult" class="result-video" controls></video>
+                    </div>
+                </div>
+
+                <!-- ============================================== -->
+                <!-- 使用记录 -->
+                <div v-if="activeTab === 'record'" class="card">
+                    <div class="card-title">使用记录</div>
+                    <el-table :data="recordList" border style="width:100%">
+                        <el-table-column prop="type" label="类型" width="100"></el-table-column>
+                        <el-table-column prop="prompt" label="提示词"></el-table-column>
+                        <el-table-column prop="model" label="使用模型" width="120"></el-table-column>
+                        <el-table-column prop="config" label="配置" width="180"></el-table-column>
+                        <el-table-column prop="time" label="生成时间" width="180"></el-table-column>
+                        <el-table-column label="预览" width="120">
+                            <template #default="scope">
+                                <img v-if="scope.row.type === '图片'" :src="scope.row.url" style="width:60px;border-radius:6px">
+                                <span v-else-if="scope.row.type === '视频'">🎥视频</span>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </div>
+
+                <!-- 自动化测试 -->
+                <div v-if="activeTab === 'test'" class="card">
+                    <div class="card-title">API 自动化测试</div>
+                    <el-form label-width="100px">
+                        <el-form-item label="请求地址"><el-input v-model="testForm.url"></el-input></el-form-item>
+                        <el-form-item label="请求头"><el-input v-model="testHeader" type="textarea" rows="3"></el-input></el-form-item>
+                        <el-form-item label="请求体"><el-input v-model="testBody" type="textarea" rows="6"></el-input></el-form-item>
+                        <el-form-item>
+                            <el-button type="primary" @click="runTest" style="--el-button-primary-bg:var(--primary);">发送测试</el-button>
+                        </el-form-item>
+                    </el-form>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- 生成账号密码对话框 -->
+    <el-dialog
+        v-model="showChangePasswordDialog"
+        title="生成账号密码"
+        width="500px"
+        :close-on-click-modal="false"
+    >
+        <el-form :model="changePasswordForm" :rules="changePasswordRules" ref="changePasswordRef" label-width="100px">
+            <el-form-item label="密钥认证" prop="secretKey">
+                <el-input v-model="changePasswordForm.secretKey" type="password" placeholder="请输入密钥" show-password></el-input>
+            </el-form-item>
+            <el-form-item>
+                <el-button type="primary" @click="generateAccountPassword">生成账号密码</el-button>
+            </el-form-item>
+            <el-form-item label="账号" prop="newUsername" v-if="changePasswordForm.newUsername">
+                <el-input v-model="changePasswordForm.newUsername" readonly>
+                    <template #append>
+                        <el-button @click="copyToClipboard(changePasswordForm.newUsername)">复制</el-button>
+                    </template>
+                </el-input>
+            </el-form-item>
+            <el-form-item label="密码" prop="newPassword" v-if="changePasswordForm.newPassword">
+                <el-input v-model="changePasswordForm.newPassword" readonly show-password>
+                    <template #append>
+                        <el-button @click="copyToClipboard(changePasswordForm.newPassword)">复制</el-button>
+                    </template>
+                </el-input>
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="showChangePasswordDialog=false">关闭</el-button>
+        </template>
+    </el-dialog>
+</div>
+
+<script>
+const { createApp } = Vue;
+
+createApp({
+    data() {
+        return {
+            isLogin: false,
+            darkMode: false,
+            activeTab: 'home',
+            activeMenu: 'home',
+            loginForm: { username:'admin', password:'123456' },
+
+            // 图片生成（删除imgDuration字段）
+            imgLoading: false,
+            imgForm: { prompt:"A cute cat, 8k, realistic" },
+            imgResult: '',
+            imgModel: 'sdxl',
+            imgRatio: '9:16',
+            imgQuality: '720P',
+            imgCount: 1,
+
+            // 视频生成（删除vidDuration字段）
+            vidLoading: false,
+            vidForm: { prompt:"A cat walking on the street, realistic, 4k" },
+            vidResult: '',
+            vidModel: 'grok1.0',
+            vidRatio: '9:16',
+            vidQuality: '720P',
+            vidCount: 1,
+
+            // 记录
+            recordList: [],
+
+            // 测试
+            testForm: { method:"POST", url:"http://localhost:8000/api/ai-art/generate" },
+            testHeader: '{"appKey":"test_appkey","sign":"715c2064575686b32967a7f5f3dd369b"}',
+            testBody: '{"model":"sdxl","prompt":"test","width":1024,"height":1024}',
+
+            // 生成账号密码
+            showChangePasswordDialog: false,
+            changePasswordRef: null,
+            changePasswordForm: {
+                secretKey: '',
+                newUsername: '',
+                newPassword: ''
+            },
+            // 验证规则
+            changePasswordRules: {},
+            // 存储的密钥
+            savedSecretKey: '123789'
+        };
+    },
+    computed: {
+        pageTitle() {
+            const map = {
+                'home':'平台首页',
+                'ai-image':'AI图片生成',
+                'ai-video':'AI视频生成',
+                'record':'使用记录',
+                'test':'自动化测试'
+            };
+            return map[this.activeTab] || '页面';
+        }
+    },
+    watch: {
+        darkMode(val) {
+            val ? document.documentElement.classList.add('dark')
+                : document.documentElement.classList.remove('dark');
+        },
+        showChangePasswordDialog(val) {
+            if (!val) {
+                this.changePasswordForm = {
+                    secretKey: '',
+                    newUsername: '',
+                    newPassword: ''
+                };
+                this.$refs.changePasswordRef?.clearValidate();
+            }
+        }
+    },
+    mounted() {
+        this.changePasswordRules = {
+            secretKey: [
+                { required: true, message: '请输入密钥', trigger: 'blur' }
+            ]
+        };
+    },
+    methods: {
+        handleLogin() {
+            if(this.loginForm.username && this.loginForm.password){
+                this.isLogin = true; this.$message.success('登录成功');
+            }else{
+                this.$message.warning('请输入账号密码');
+            }
+        },
+
+        // 生成12位随机字符串
+        generateRandomString() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            let result = '';
+            for (let i = 0; i < 12; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return result;
+        },
+
+        // 生成账号密码
+        generateAccountPassword() {
+            // 验证密钥
+            if (this.changePasswordForm.secretKey !== this.savedSecretKey) {
+                this.$message.error('密钥认证失败，请输入正确的密钥');
+                return;
+            }
+            // 生成12位随机账号和密码
+            this.changePasswordForm.newUsername = this.generateRandomString();
+            this.changePasswordForm.newPassword = this.generateRandomString();
+            // 更新登录账号密码
+            this.loginForm.username = this.changePasswordForm.newUsername;
+            this.loginForm.password = this.changePasswordForm.newPassword;
+            this.$message.success('账号密码生成成功');
+        },
+
+        // 复制到剪贴板
+        copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                this.$message.success('已复制到剪贴板');
+            }).catch(() => {
+                // 降级方案
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                this.$message.success('已复制到剪贴板');
+            });
+        },
+
+        // 重置图片表单（删除imgDuration重置）
+        resetImageForm() {
+            this.imgModel = 'sdxl';
+            this.imgRatio = '9:16';
+            this.imgQuality = '720P';
+            this.imgCount = 1;
+            this.imgForm.prompt = "A cute cat, 8k, realistic";
+            this.imgResult = '';
+        },
+
+        // 重置视频表单（删除vidDuration重置）
+        resetVideoForm() {
+            this.vidModel = 'grok1.0';
+            this.vidRatio = '9:16';
+            this.vidQuality = '720P';
+            this.vidCount = 1;
+            this.vidForm.prompt = "A cat walking on the street, realistic, 4k";
+            this.vidResult = '';
+        },
+
+        // 生成图片（删除imgDuration相关逻辑）
+        async generateImage() {
+            this.imgLoading = true; this.imgResult = '';
+            try {
+                // 转换比例为宽高（保留比例逻辑，删除时长关联）
+                let width = 1024, height = 1024;
+                if(this.imgRatio === '16:9') { width=1920; height=1080; }
+                if(this.imgRatio === '9:16') { width=1080; height=1920; }
+                if(this.imgRatio === '1:1') { width=1024; height=1024; }
+                if(this.imgRatio === '4:3') { width=1280; height=960; }
+                if(this.imgRatio === '3:4') { width=960; height=1280; }
+                if(this.imgRatio === '21:9') { width=2520; height=1080; }
+                if(this.imgRatio === '9:21') { width=1080; height=2520; }
+
+                const res = await axios({
+                    method:'post', url:'http://localhost:8000/api/ai-image/generate',
+                    headers: JSON.parse(this.testHeader),
+                    data: { 
+                        model: this.imgModel,
+                        prompt: this.imgForm.prompt,
+                        width, height,
+                        quality: this.imgQuality,
+                        count: this.imgCount
+                    }
+                });
+                const b64 = res.data?.data?.images?.[0];
+                if(b64){
+                    this.imgResult = 'data:image/png;base64,'+b64;
+                    // 记录配置删除时长
+                    this.recordList.unshift({
+                        type:'图片', 
+                        prompt:this.imgForm.prompt,
+                        model: this.imgModel,
+                        config: `${this.imgRatio}·${this.imgQuality}`,
+                        url:this.imgResult, 
+                        time:new Date().toLocaleString()
+                    });
+                    this.$message.success('图片生成成功！');
+                }
+            } catch (e) { 
+                this.$message.error('图片生成失败，请检查后端服务！');
+                console.error(e);
+            }
+            this.imgLoading = false;
+        },
+
+        // 生成视频（删除vidDuration相关逻辑）
+        async generateVideo() {
+            this.vidLoading = true; this.vidResult = '';
+            try {
+                const res = await axios({
+                    method:'post', url:'http://localhost:8000/api/ai-video/generate',
+                    headers: JSON.parse(this.testHeader),
+                    data: {
+                        model: this.vidModel,
+                        prompt: this.vidForm.prompt,
+                        ratio: this.vidRatio,
+                        quality: this.vidQuality,
+                        count: this.vidCount
+                    }
+                });
+                const url = res.data?.data?.video || '';
+                if(url){
+                    this.vidResult = url;
+                    // 记录配置删除时长
+                    this.recordList.unshift({
+                        type:'视频', 
+                        prompt:this.vidForm.prompt,
+                        model: this.vidModel,
+                        config: `${this.vidRatio}·${this.vidQuality}`,
+                        url:url, 
+                        time:new Date().toLocaleString()
+                    });
+                    this.$message.success('视频生成成功！');
+                }
+            } catch (e) { 
+                this.$message.error('视频生成失败，请检查后端服务！');
+                console.error(e);
+            }
+            this.vidLoading = false;
+        },
+
+        // 测试
+        async runTest() {
+            try {
+                const res = await axios.post('http://localhost:8001/test/run', {
+                    method: this.testForm.method,
+                    url: this.testForm.url,
+                    headers: JSON.parse(this.testHeader),
+                    body: JSON.parse(this.testBody)
+                });
+                this.$message.success('测试成功');
+            } catch(e){ 
+                this.$message.error('测试失败');
+                console.error(e);
+            }
+        }
+    }
+}).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>
